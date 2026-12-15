@@ -169,41 +169,40 @@ function drawBoard(ctx, state) {
   }
 }
 
-/** A stylized top-down unit token: body, facing notch, and a role glyph. */
+/** A unit on the board: a team-colored pedestal, a soft glow, and a drawn character. */
 function drawUnit(ctx, state, unit, px, py) {
   const cx = (px ?? unit.col) * TILE + BOARD_X + TILE / 2;
   const cy = (py ?? unit.row) * TILE + BOARD_Y + TILE / 2;
   const ally = unit.side === 'ally';
   const base = ally ? C.ally : C.foe;
-
   const R = UR; // the token radius, so units grow with the tiles
 
-  // Selection ring.
+  // Gold selection ring, wide enough to read at a glance.
   if (state.selected === unit.id) {
     ctx.strokeStyle = C.gold;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(cx, cy, R + 4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // Shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 4, R * 1.05, R * 0.82, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 5, R * 1.05, R * 0.82, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Soft side glow so each token pops off the dock.
-  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, R + 5);
+  // Soft side glow so each unit pops off the dock.
+  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, R + 6);
   glow.addColorStop(0, ally ? 'rgba(143,224,255,0.5)' : 'rgba(109,240,210,0.45)');
   glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(cx, cy, R + 5, 0, Math.PI * 2);
+  ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
   ctx.fill();
 
-  // Body.
-  ctx.fillStyle = ally ? '#3f87c4' : '#2b8a72';
+  // Pedestal in the team color, so the side reads at a glance.
+  ctx.fillStyle = ally ? '#2c5f8a' : '#17604f';
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.fill();
@@ -211,7 +210,7 @@ function drawUnit(ctx, state, unit, px, py) {
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // Hit flash: the token whites out briefly when struck.
+  // Hit flash: the unit whites out briefly when struck.
   if (unit.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${Math.min(1, unit.flash * 3)})`;
     ctx.beginPath();
@@ -219,20 +218,134 @@ function drawUnit(ctx, state, unit, px, py) {
     ctx.fill();
   }
 
-  // Facing notch toward the nearest enemy, for readability.
-  const enemy = state.units.find((u) => u.hp > 0 && u.side !== unit.side);
-  const ang = enemy ? Math.atan2(enemy.row - unit.row, enemy.col - unit.col) : 0;
-  ctx.fillStyle = base;
+  // The drawn character standing on the pedestal.
+  drawCharacter(ctx, unit, cx, cy - 1, R * 0.92);
+}
+
+/** A procedurally drawn character — head, cloak and a role prop — so each unit reads as a distinct
+ *  figure rather than a letter in a circle. Centered at (cx, cy), about `R` tall. */
+function drawCharacter(ctx, unit, cx, cy, R) {
+  const ally = unit.side === 'ally';
+  const skin = ally ? '#e8cfa6' : '#b8ece4';   // wardens warm-skinned, wraiths spectral
+  const cloak = ally ? '#2b5f8f' : '#1c6a58';  // torso / cloak
+  const cloakHi = ally ? '#3d7cb8' : '#2f9c83';
+  const steel = '#e6eef7';
+  const wood = '#6b4a26';
+
+  // Cloak: shoulders up top, hem flaring to the base.
+  ctx.fillStyle = cloak;
   ctx.beginPath();
-  ctx.moveTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
-  ctx.lineTo(cx + Math.cos(ang + 0.5) * R * 0.48, cy + Math.sin(ang + 0.5) * R * 0.48);
-  ctx.lineTo(cx + Math.cos(ang - 0.5) * R * 0.48, cy + Math.sin(ang - 0.5) * R * 0.48);
+  ctx.moveTo(cx - R * 0.50, cy - R * 0.10);
+  ctx.quadraticCurveTo(cx, cy - R * 0.46, cx + R * 0.50, cy - R * 0.10);
+  ctx.lineTo(cx + R * 0.55, cy + R * 0.52);
+  ctx.quadraticCurveTo(cx, cy + R * 0.72, cx - R * 0.55, cy + R * 0.52);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = cloakHi;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  // Role glyph letter.
-  const glyph = unit.side === 'ally' ? unit.icon[0].toUpperCase() : (unit.role === 'ranged' ? 'R' : 'W');
-  fillText(ctx, glyph, cx, cy + 1, `bold ${Math.round(R * 0.9)}px "Segoe UI", system-ui, sans-serif`, '#ffffff', 'center');
+  // Head above the shoulders.
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(cx, cy - R * 0.44, R * 0.20, 0, Math.PI * 2);
+  ctx.fill();
+
+  const kind = unit.kind;
+  if (kind === 'keeper') {
+    // Tower shield on the front with a gold edge.
+    ctx.fillStyle = '#7c9cc0';
+    roundRect(ctx, cx - R * 0.30, cy - R * 0.26, R * 0.60, R * 0.78, R * 0.14);
+    ctx.fill();
+    ctx.strokeStyle = C.gold;
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, cx - R * 0.30, cy - R * 0.26, R * 0.60, R * 0.78, R * 0.14);
+    ctx.stroke();
+    ctx.strokeStyle = steel;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.42, cy - R * 0.50);
+    ctx.lineTo(cx + R * 0.60, cy - R * 0.14);
+    ctx.stroke();
+  } else if (kind === 'harpooner') {
+    // Harpoon shaft with a barbed head.
+    ctx.strokeStyle = wood;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.28, cy + R * 0.46);
+    ctx.lineTo(cx + R * 0.82, cy - R * 0.46);
+    ctx.stroke();
+    ctx.fillStyle = steel;
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.82, cy - R * 0.46);
+    ctx.lineTo(cx + R * 0.62, cy - R * 0.52);
+    ctx.lineTo(cx + R * 0.74, cy - R * 0.68);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 'mage') {
+    // Staff topped with a glowing orb.
+    ctx.strokeStyle = wood;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.46, cy + R * 0.50);
+    ctx.lineTo(cx + R * 0.46, cy - R * 0.56);
+    ctx.stroke();
+    const g = ctx.createRadialGradient(cx + R * 0.46, cy - R * 0.64, 1, cx + R * 0.46, cy - R * 0.64, R * 0.28);
+    g.addColorStop(0, '#fff3c0');
+    g.addColorStop(1, 'rgba(243,192,74,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx + R * 0.46, cy - R * 0.64, R * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.gold;
+    ctx.beginPath();
+    ctx.arc(cx + R * 0.46, cy - R * 0.64, R * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'medic') {
+    // A red-bordered white cross on the chest.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - R * 0.15, cy - R * 0.24, R * 0.30, R * 0.48);
+    ctx.fillRect(cx - R * 0.24, cy - R * 0.15, R * 0.48, R * 0.30);
+    ctx.strokeStyle = '#d94b4b';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cx - R * 0.15, cy - R * 0.24, R * 0.30, R * 0.48);
+    ctx.strokeRect(cx - R * 0.24, cy - R * 0.15, R * 0.48, R * 0.30);
+  } else if (kind === 'archer') {
+    // A recurve bow with its string.
+    ctx.strokeStyle = wood;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx + R * 0.34, cy - R * 0.08, R * 0.56, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(230,238,247,0.75)';
+    ctx.lineWidth = 1;
+    const a1 = -Math.PI * 0.42;
+    const a2 = Math.PI * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(cx + R * 0.34 + Math.cos(a1) * R * 0.56, cy - R * 0.08 + Math.sin(a1) * R * 0.56);
+    ctx.lineTo(cx + R * 0.34 + Math.cos(a2) * R * 0.56, cy - R * 0.08 + Math.sin(a2) * R * 0.56);
+    ctx.stroke();
+  } else {
+    // Tide Wraith: a pointed hood and clawed fingers.
+    ctx.fillStyle = '#155348';
+    ctx.beginPath();
+    ctx.moveTo(cx - R * 0.42, cy - R * 0.06);
+    ctx.quadraticCurveTo(cx, cy - R * 0.78, cx + R * 0.42, cy - R * 0.06);
+    ctx.lineTo(cx, cy + R * 0.02);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = skin;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const a = -Math.PI / 2 + (i - 1) * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + R * 0.30, cy + R * 0.34);
+      ctx.lineTo(cx + R * 0.30 + Math.cos(a) * R * 0.42, cy + R * 0.34 + Math.sin(a) * R * 0.42);
+      ctx.stroke();
+    }
+  }
 }
 
 /** Blue move tiles and red attack tiles, drawn beneath the units. */
@@ -282,20 +395,20 @@ function drawUnits(ctx, state) {
 
 function drawHealth(ctx, state) {
   for (const u of state.units) {
-    if (u.hp <= 0 || u.hp >= u.maxHp) continue;
+    if (u.hp <= 0) continue;
     const { x, y } = tileToXY(u.col, u.row);
-    const w = TILE - 10;
     const frac = u.hp / u.maxHp;
-    // A big bar along the tile's bottom edge, with a white border and the HP number inside.
-    const by = y + TILE - 12;
-    ctx.fillStyle = 'rgba(0,0,0,0.75)';
-    ctx.fillRect(x + 5, by, w, 10);
+    // A full-width HP bar above every unit, with a white border and the number inside.
+    const w = TILE - 8;
+    const by = y + 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.78)';
+    ctx.fillRect(x + 4, by, w, 10);
     ctx.fillStyle = frac > 0.5 ? '#63e07e' : frac > 0.25 ? '#f3c94a' : '#ff7b7b';
-    ctx.fillRect(x + 6, by + 1, (w - 2) * frac, 8);
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillRect(x + 5, by + 1, (w - 2) * frac, 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 5.5, by + 0.5, w - 1, 9);
-    fillText(ctx, `${u.hp}`, x + 5 + w / 2, by + 6, 'bold 9px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
+    ctx.strokeRect(x + 4.5, by + 0.5, w - 1, 9);
+    fillText(ctx, `${u.hp}/${u.maxHp}`, x + 4 + w / 2, by + 6, 'bold 8px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
   }
 }
 
@@ -649,12 +762,90 @@ function drawTitle(ctx, state) {
   fillText(ctx, 'Map 1 · Low Dock    —    Map 2 · Beacon Reach', W / 2, 536, '13px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
 }
 
-function drawOverlay(ctx, state, title, subtitle, tone) {
-  ctx.fillStyle = 'rgba(4,7,15,0.78)';
+/** A translucent harbor mist over the board, so the win and lose screens keep the board's texture
+ *  instead of dropping to flat black. */
+function drawFogVeil(ctx) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(6,16,31,0.55)');
+  grad.addColorStop(0.5, 'rgba(8,22,42,0.34)');
+  grad.addColorStop(1, 'rgba(4,7,15,0.62)');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
-  fillText(ctx, title, W / 2, 300, `bold 60px "Georgia", "Times New Roman", serif`, tone, 'center');
-  fillText(ctx, subtitle, W / 2, 360, '18px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
-  fillText(ctx, 'Click to play again', W / 2, 470, 'bold 20px "Segoe UI", system-ui, sans-serif', '#e8eef7', 'center');
+  ctx.globalAlpha = 0.10;
+  ctx.fillStyle = '#9db2cc';
+  for (let i = 0; i < 6; i++) {
+    const my = 70 + i * 110 + Math.sin(i * 2.1) * 14;
+    ctx.beginPath();
+    ctx.ellipse(W / 2 + Math.cos(i * 1.3) * 300, my, 560, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawStat(ctx, x, y, w, label, value, color) {
+  fillText(ctx, label, x, y, '12px "Segoe UI", system-ui, sans-serif', C.dim);
+  fillText(ctx, value, x + w, y, 'bold 20px "Segoe UI", system-ui, sans-serif', color, 'right');
+  ctx.strokeStyle = 'rgba(36,54,80,0.6)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 12);
+  ctx.lineTo(x + w, y + 12);
+  ctx.stroke();
+}
+
+/** The win and lose screens: the harbor stays visible under a mist veil, the left holds the verdict
+ *  over the board, and the right panel is filled with the results so nothing sits empty. */
+function drawResults(ctx, state, victory) {
+  drawPanelBackground(ctx);
+  const x = PX + 12;
+  const w = PW - 24;
+  let y = PTOP;
+
+  fillText(ctx, victory ? 'VICTORY' : 'DEFEAT', x, y + 16, 'bold 30px "Georgia", "Times New Roman", serif', victory ? C.gold : C.foe);
+  y += 46;
+  fillText(ctx, victory ? 'The harbor is held.' : 'The harbor goes dark.', x, y, '13px "Segoe UI", system-ui, sans-serif', C.dim);
+  y += 30;
+
+  const allies = state.units.filter((u) => u.side === 'ally');
+  const foes = state.units.filter((u) => u.side === 'foe');
+  const allyAlive = allies.filter((u) => u.hp > 0);
+  const foeAlive = foes.filter((u) => u.hp > 0);
+
+  drawStat(ctx, x, y, w, 'Turns', String(state.turn), '#e8eef7');
+  y += 44;
+  drawStat(ctx, x, y, w, 'Beacon held', `${state.beaconHeld}/${BEACON_TURNS}`, state.beaconHeld >= BEACON_TURNS ? C.gold : C.dim);
+  y += 44;
+  drawStat(ctx, x, y, w, 'Wardens standing', `${allyAlive.length}/${allies.length}`, allyAlive.length > 0 ? '#63e07e' : '#ff7b7b');
+  y += 44;
+  drawStat(ctx, x, y, w, 'Wraiths remaining', String(foeAlive.length), foeAlive.length === 0 ? '#63e07e' : '#ff7b7b');
+  y += 54;
+
+  fillText(ctx, 'WARDENS', x, y, 'bold 13px "Segoe UI", system-ui, sans-serif', C.gold);
+  y += 20;
+  for (const u of allies) {
+    const alive = u.hp > 0;
+    fillText(ctx, u.name, x + 8, y, '13px "Segoe UI", system-ui, sans-serif', alive ? '#e8eef7' : C.dim);
+    fillText(ctx, alive ? `${u.hp}/${u.maxHp}` : 'fallen', x + w - 4, y, 'bold 12px "Segoe UI", system-ui, sans-serif', alive ? '#63e07e' : '#ff7b7b', 'right');
+    y += 20;
+  }
+
+  y += 10;
+  fillText(ctx, 'BATTLE LOG', x, y, 'bold 13px "Segoe UI", system-ui, sans-serif', C.gold);
+  y += 20;
+  const room = Math.floor((H - 128 - y) / 16);
+  state.log.slice().reverse().slice(0, Math.max(3, room)).forEach((ln, i) => {
+    fillText(ctx, ln.length > 58 ? ln.slice(0, 57) + '…' : ln, x + 8, y + i * 16, '11px "Segoe UI", system-ui, sans-serif', C.dim);
+  });
+
+  const by = H - 64;
+  ctx.fillStyle = 'rgba(232,183,74,0.20)';
+  roundRect(ctx, x, by, w, 44, 22);
+  ctx.fill();
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = 2;
+  roundRect(ctx, x + 1, by + 1, w - 2, 42, 22);
+  ctx.stroke();
+  fillText(ctx, 'Click to play again', x + w / 2, by + 23, 'bold 18px "Segoe UI", system-ui, sans-serif', '#fff3d6', 'center');
 }
 
 export function createRenderer(canvas) {
@@ -687,11 +878,13 @@ export function createRenderer(canvas) {
       }
 
       if (scene === 'victory') {
-        drawOverlay(ctx, state, 'HARBOR HELD', 'The wraiths have scattered. Fog Harbor is safe.', C.gold);
+        drawFogVeil(ctx);
+        drawResults(ctx, state, true);
         return;
       }
       if (scene === 'defeat') {
-        drawOverlay(ctx, state, 'HARBOR FALLS', 'The wardens are gone. The light goes out.', C.foe);
+        drawFogVeil(ctx);
+        drawResults(ctx, state, false);
         return;
       }
 
