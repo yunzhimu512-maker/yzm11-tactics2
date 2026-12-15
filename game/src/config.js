@@ -4,11 +4,11 @@
 
 export const COLS = 10;
 export const ROWS = 8;
-export const TILE = 60;               // tile side in CSS pixels at the game's 1280x720 layout
-export const BOARD_X = 28;            // board top-left in the 1280x720 canvas
-export const BOARD_Y = 92;
-export const PANEL_X = 662;           // right panel (unit cards, actions, hint)
-export const TURN_BAR_H = 62;
+export const TILE = 80;               // tile side in CSS pixels at the game's 1280x720 layout
+export const BOARD_X = 16;            // board top-left in the 1280x720 canvas
+export const BOARD_Y = 72;
+export const PANEL_X = 828;           // right panel (objective, turn order, card, actions, log, hint)
+export const TURN_BAR_H = 64;
 
 // Terrain kinds. Water blocks movement (but not shots); crates are cover (+1 defense);
 // dock is open ground; lighthouse and beacon are objective tiles.

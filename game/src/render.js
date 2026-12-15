@@ -14,6 +14,17 @@ import {
 
 const W = 1280;
 const H = 720;
+const UR = Math.round(TILE * 0.30); // unit token radius, scaled to the tile
+// Right-panel geometry, shared by the renderer and the click handler so taps land on the buttons.
+const PX = PANEL_X;
+const PW = W - PANEL_X - 16;
+const PTOP = TURN_BAR_H + 8;
+const GAP = 8;
+const OBJ_H = 72;
+const CARD_H = 116;
+const CARD_Y = PTOP + OBJ_H + GAP;
+const ACT_Y = CARD_Y + CARD_H + GAP;
+const ACT_H = 40;
 
 // The palette: deep navy and lantern gold, with one warm accent for the player's side.
 const C = {
@@ -165,34 +176,36 @@ function drawUnit(ctx, state, unit, px, py) {
   const ally = unit.side === 'ally';
   const base = ally ? C.ally : C.foe;
 
+  const R = UR; // the token radius, so units grow with the tiles
+
   // Selection ring.
   if (state.selected === unit.id) {
     ctx.strokeStyle = C.gold;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R + 4, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // Shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 4, 18, 14, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 4, R * 1.05, R * 0.82, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Soft side glow so each token pops off the dock.
-  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 24);
+  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, R + 5);
   glow.addColorStop(0, ally ? 'rgba(143,224,255,0.5)' : 'rgba(109,240,210,0.45)');
   glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+  ctx.arc(cx, cy, R + 5, 0, Math.PI * 2);
   ctx.fill();
 
   // Body.
   ctx.fillStyle = ally ? '#3f87c4' : '#2b8a72';
   ctx.beginPath();
-  ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = base;
   ctx.lineWidth = 2.5;
@@ -202,24 +215,24 @@ function drawUnit(ctx, state, unit, px, py) {
   if (unit.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${Math.min(1, unit.flash * 3)})`;
     ctx.beginPath();
-    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // Facing notch toward the nearest enemy, for readability.
   const enemy = state.units.find((u) => u.hp > 0 && u.side !== unit.side);
   const ang = enemy ? Math.atan2(enemy.row - unit.row, enemy.col - unit.col) : 0;
-  ctx.fillStyle = ally ? C.ally : C.foe;
+  ctx.fillStyle = base;
   ctx.beginPath();
-  ctx.moveTo(cx + Math.cos(ang) * 17, cy + Math.sin(ang) * 17);
-  ctx.lineTo(cx + Math.cos(ang + 0.5) * 8, cy + Math.sin(ang + 0.5) * 8);
-  ctx.lineTo(cx + Math.cos(ang - 0.5) * 8, cy + Math.sin(ang - 0.5) * 8);
+  ctx.moveTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+  ctx.lineTo(cx + Math.cos(ang + 0.5) * R * 0.48, cy + Math.sin(ang + 0.5) * R * 0.48);
+  ctx.lineTo(cx + Math.cos(ang - 0.5) * R * 0.48, cy + Math.sin(ang - 0.5) * R * 0.48);
   ctx.closePath();
   ctx.fill();
 
   // Role glyph letter.
   const glyph = unit.side === 'ally' ? unit.icon[0].toUpperCase() : (unit.role === 'ranged' ? 'R' : 'W');
-  fillText(ctx, glyph, cx, cy + 1, 'bold 15px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
+  fillText(ctx, glyph, cx, cy + 1, `bold ${Math.round(R * 0.9)}px "Segoe UI", system-ui, sans-serif`, '#ffffff', 'center');
 }
 
 /** Blue move tiles and red attack tiles, drawn beneath the units. */
@@ -271,17 +284,18 @@ function drawHealth(ctx, state) {
   for (const u of state.units) {
     if (u.hp <= 0 || u.hp >= u.maxHp) continue;
     const { x, y } = tileToXY(u.col, u.row);
-    const w = TILE - 8;
+    const w = TILE - 10;
     const frac = u.hp / u.maxHp;
-    // A dark well, a thicker fill, and a border so the bar reads at a glance.
-    ctx.fillStyle = 'rgba(0,0,0,0.72)';
-    ctx.fillRect(x + 4, y - 11, w, 8);
+    // A big bar along the tile's bottom edge, with a white border and the HP number inside.
+    const by = y + TILE - 12;
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(x + 5, by, w, 10);
     ctx.fillStyle = frac > 0.5 ? '#63e07e' : frac > 0.25 ? '#f3c94a' : '#ff7b7b';
-    ctx.fillRect(x + 5, y - 10, (w - 2) * frac, 6);
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(x + 6, by + 1, (w - 2) * frac, 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 4.5, y - 10.5, w - 1, 7);
-    fillText(ctx, `${u.hp}`, x + w / 2 + 4, y - 8, 'bold 10px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
+    ctx.strokeRect(x + 5.5, by + 0.5, w - 1, 9);
+    fillText(ctx, `${u.hp}`, x + 5 + w / 2, by + 6, 'bold 9px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
   }
 }
 
@@ -378,11 +392,9 @@ function drawTurnBar(ctx, state) {
   fillText(ctx, `Beacon ${state.beaconHeld}/${BEACON_TURNS}`, W - 16, TURN_BAR_H / 2 - 10, 'bold 15px "Segoe UI", system-ui, sans-serif', state.beaconHeld > 0 ? C.gold : C.dim, 'right');
 }
 
-function drawUnitCard(ctx, state, unit) {
-  const x = PANEL_X;
-  const y = TURN_BAR_H + 10;
-  const w = W - PANEL_X - 16;
-  const h = 128;
+function drawUnitCard(ctx, state, unit, x, y) {
+  const w = PW;
+  const h = CARD_H;
   ctx.fillStyle = C.panel;
   roundRect(ctx, x, y, w, h, 8);
   ctx.fill();
@@ -435,41 +447,122 @@ function drawActions(ctx, state, unit, actions) {
   }
 }
 
-/** The panel button layout, shared with the click handler so a tap lands where the button draws. */
+/** The action-button layout, shared with the click handler so a tap lands where the button draws. */
 export function actionRects(actions) {
   const gap = 8;
-  const total = W - PANEL_X - 16;
-  const w = actions.length ? (total - gap * (actions.length - 1)) / actions.length : 0;
-  const y = TURN_BAR_H + 150;
-  let x = PANEL_X;
+  const w = actions.length ? (PW - gap * (actions.length - 1)) / actions.length : 0;
+  let x = PX;
   return actions.map((a) => {
-    const rect = { ...a, x, y, w, h: 40 };
+    const rect = { ...a, x, y: ACT_Y, w, h: ACT_H };
     x += w + gap;
     return rect;
   });
 }
 
+/** The right column, filled panel-to-floor so no dead black area remains. */
+function drawPanelBackground(ctx) {
+  ctx.fillStyle = '#0c1522';
+  ctx.fillRect(PX, TURN_BAR_H, W - PX, H - TURN_BAR_H);
+  ctx.strokeStyle = C.panelEdge;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PX + 0.5, TURN_BAR_H);
+  ctx.lineTo(PX + 0.5, H);
+  ctx.stroke();
+}
+
+/** Objective + beacon progress, the top card of the panel. */
+function drawObjective(ctx, state) {
+  const x = PX + 12;
+  const w = PW - 24;
+  fillText(ctx, 'OBJECTIVE', x, PTOP + 14, 'bold 13px "Segoe UI", system-ui, sans-serif', C.gold);
+  fillText(ctx, 'Hold the beacon 3 turns, or clear all wraiths.', x, PTOP + 34, '12px "Segoe UI", system-ui, sans-serif', C.dim);
+  const frac = Math.min(1, state.beaconHeld / BEACON_TURNS);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(x, PTOP + 46, w, 12);
+  ctx.fillStyle = '#f3c04a';
+  ctx.fillRect(x + 1, PTOP + 47, (w - 2) * frac, 10);
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, PTOP + 46.5, w - 1, 11);
+  fillText(ctx, `Beacon ${state.beaconHeld}/${BEACON_TURNS}`, x + w / 2, PTOP + 53, 'bold 11px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
+}
+
+/** Every living unit in initiative order, two columns (wardens and wraiths), the current one lit in gold.
+ *  Returns the y just below its last row so the log can fill the space beneath. */
+function drawTurnOrderPanel(ctx, state) {
+  const x = PX + 12;
+  const colW = (PW - 30) / 2;
+  const allies = state.units.filter((u) => u.hp > 0 && u.side === 'ally').sort((a, b) => b.speed - a.speed || a.id - b.id);
+  const foes = state.units.filter((u) => u.hp > 0 && u.side === 'foe').sort((a, b) => b.speed - a.speed || a.id - b.id);
+  let y = ACT_Y + ACT_H + GAP;
+  fillText(ctx, 'TURN ORDER', x, y, 'bold 13px "Segoe UI", system-ui, sans-serif', C.gold);
+  y += 14;
+  const rows = Math.max(allies.length, foes.length);
+  const rh = 18;
+
+  const col = (units, cx, label) => {
+    fillText(ctx, label, cx, y, '11px "Segoe UI", system-ui, sans-serif', C.dim);
+    let ry = y + 10;
+    for (const u of units) {
+      const current = state.current === u.id;
+      ctx.fillStyle = current ? (u.side === 'ally' ? 'rgba(44,95,138,0.9)' : 'rgba(23,96,79,0.9)') : 'rgba(30,46,72,0.4)';
+      roundRect(ctx, cx, ry - 2, colW - 2, rh - 3, 4);
+      ctx.fill();
+      if (current) {
+        ctx.strokeStyle = C.gold;
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, cx + 0.5, ry - 1.5, colW - 3, rh - 4, 4);
+        ctx.stroke();
+      }
+      fillText(ctx, u.name, cx + 8, ry + (rh - 3) / 2, current ? 'bold 12px "Segoe UI", system-ui, sans-serif' : '12px "Segoe UI", system-ui, sans-serif', u.acted ? C.dim : '#e8eef7');
+      fillText(ctx, `${u.hp}`, cx + colW - 10, ry + (rh - 3) / 2, 'bold 11px "Segoe UI", system-ui, sans-serif', u.acted ? C.dim : '#e8eef7', 'right');
+      ry += rh;
+    }
+  };
+
+  col(allies, x, 'WARDENS');
+  col(foes, x + colW + 14, 'WRAITHS');
+  return y + 10 + rows * rh;
+}
+
+/** The battle log, filling the space from the turn order down to the hint so no dead area remains. */
+function drawBattleLog(ctx, state, fromY) {
+  const x = PX + 12;
+  const HINT_H = 58;
+  const hintTop = H - 14 - HINT_H;
+  const top = fromY + GAP;
+  fillText(ctx, 'BATTLE LOG', x, top + 10, 'bold 13px "Segoe UI", system-ui, sans-serif', C.gold);
+  const entries = state.log.slice().reverse();
+  const room = Math.floor((hintTop - GAP - top - 24) / 16);
+  entries.slice(0, Math.max(3, room)).forEach((ln, i) => {
+    fillText(ctx, ln.length > 62 ? ln.slice(0, 61) + '…' : ln, x, top + 28 + i * 16, '11px "Segoe UI", system-ui, sans-serif', C.dim);
+  });
+}
+
 function drawHint(ctx, state, text) {
-  const x = PANEL_X;
-  const y = TURN_BAR_H + 208;
-  const w = W - PANEL_X - 16;
-  ctx.fillStyle = C.panel;
-  roundRect(ctx, x, y, w, 56, 8);
+  const x = PX + 12;
+  const w = PW - 24;
+  const HINT_H = 58;
+  const y = H - 14 - HINT_H;
+  ctx.fillStyle = '#101d30';
+  roundRect(ctx, x - 6, y - 6, w + 12, HINT_H + 8, 8);
   ctx.fill();
   ctx.strokeStyle = C.panelEdge;
-  roundRect(ctx, x + 0.5, y + 0.5, w - 1, 55, 8);
+  ctx.lineWidth = 1;
+  roundRect(ctx, x - 5.5, y - 5.5, w + 11, HINT_H + 7, 8);
   ctx.stroke();
-  // Wrap to a few lines.
+  // Wrap the whole text so nothing is cut off mid-sentence.
   const words = text.split(' ');
   const lines = [];
   let line = '';
   for (const word of words) {
-    if ((line + ' ' + word).trim().length > 34) { lines.push(line.trim()); line = word; }
+    if ((line + ' ' + word).trim().length > 58) { lines.push(line.trim()); line = word; }
     else line += ' ' + word;
   }
   if (line.trim()) lines.push(line.trim());
-  lines.slice(0, 2).forEach((ln, i) => {
-    fillText(ctx, ln, x + 14, y + 16 + i * 18, '13px "Segoe UI", system-ui, sans-serif', C.dim);
+  lines.slice(0, 3).forEach((ln, i) => {
+    fillText(ctx, ln, x + 4, y + 8 + i * 16, '12px "Segoe UI", system-ui, sans-serif', C.dim);
   });
 }
 
@@ -602,10 +695,15 @@ export function createRenderer(canvas) {
         return;
       }
 
-      // Battle: right panel with the selected unit, actions and hint.
+      // Battle: a filled right panel with the objective, turn order, battle log, the selected
+      // unit's card and actions, and a fully-wrapped hint.
+      drawPanelBackground(ctx);
+      drawObjective(ctx, state);
+      const orderEndY = drawTurnOrderPanel(ctx, state);
+      drawBattleLog(ctx, state, orderEndY);
       const unit = state.selected != null ? state.units.find((u) => u.id === state.selected) : currentUnitOf(state);
       if (unit && unit.side === 'ally') {
-        drawUnitCard(ctx, state, unit);
+        drawUnitCard(ctx, state, unit, PX, CARD_Y);
         const actions = ui.actions ?? [];
         drawActions(ctx, state, unit, actions);
       }
