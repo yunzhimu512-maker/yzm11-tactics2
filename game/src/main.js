@@ -207,11 +207,18 @@ function frame(now) {
   last = now;
   const state = game.state;
   if (state) {
-    // Advance floating numbers and shake.
+    // Advance floating numbers, strike projectiles, the move glide, hit flashes and shake.
     state.floaters = state.floaters.filter((f) => {
       f.born += dt;
       return f.born < 0.9;
     });
+    state.strikes = state.strikes.filter((s) => {
+      s.t += dt * 2.4;
+      return s.t < 1;
+    });
+    for (const u of state.units) {
+      if (u.flash > 0) u.flash -= dt;
+    }
     if (state.shake > 0) state.shake -= dt * 20;
     if (state.anim) {
       state.anim.t += dt * 4;

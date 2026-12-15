@@ -17,27 +17,27 @@ const H = 720;
 
 // The palette: deep navy and lantern gold, with one warm accent for the player's side.
 const C = {
-  bg: '#070d18',
+  bg: '#081020',
   bgDeep: '#04070f',
-  dock: '#14263e',
-  dockAlt: '#162a44',
-  water: '#0a2036',
-  waterEdge: '#123a5a',
-  crate: '#6b4a2a',
-  crateEdge: '#3a2814',
-  lighthouse: '#e8b64a',
+  dock: '#1c3a5c',
+  dockAlt: '#214363',
+  water: '#06202f',
+  waterEdge: '#1e6a8f',
+  crate: '#8a5f33',
+  crateEdge: '#4a3018',
+  lighthouse: '#f3c04a',
   beacon: '#ffd97a',
-  ally: '#7fd0ff',
-  allyGlow: 'rgba(127,208,255,0.18)',
-  foe: '#5be0c2',
-  foeGlow: 'rgba(91,224,194,0.16)',
-  move: '#3d8bff',
-  attack: '#ff6b6b',
-  text: '#e8eef7',
-  dim: '#8aa0bd',
+  ally: '#8fe0ff',
+  allyGlow: 'rgba(143,224,255,0.35)',
+  foe: '#6df0d2',
+  foeGlow: 'rgba(109,240,210,0.30)',
+  move: '#4d9dff',
+  attack: '#ff7b7b',
+  text: '#eef4fb',
+  dim: '#9db2cc',
   panel: '#0d1626',
-  panelEdge: '#1c2c44',
-  gold: '#e8b64a',
+  panelEdge: '#243650',
+  gold: '#f3c04a',
 };
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -85,19 +85,25 @@ function drawBoard(ctx, state) {
       const t = state.terrain[row][col];
       ctx.fillStyle = t === T_WATER ? C.water : t === T_DOCK || t === T_LIGHTHOUSE || t === T_BEACON ? ((col + row) % 2 === 0 ? C.dock : C.dockAlt) : C.dock;
       ctx.fillRect(x, y, TILE, TILE);
-      ctx.strokeStyle = 'rgba(70,105,150,0.22)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+      ctx.strokeStyle = 'rgba(90,135,180,0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 0.75, y + 0.75, TILE - 1.5, TILE - 1.5);
 
       if (t === T_WATER) {
         // Water reads as deep and rippling: a darker fill and a moving sine line hint.
         ctx.fillStyle = C.water;
         ctx.fillRect(x, y, TILE, TILE);
         ctx.strokeStyle = C.waterEdge;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.moveTo(x + 6, y + TILE / 2);
         ctx.quadraticCurveTo(x + TILE / 2, y + TILE / 2 - 4, x + TILE - 6, y + TILE / 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(30,106,143,0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + 10, y + TILE / 2 + 9);
+        ctx.quadraticCurveTo(x + TILE / 2, y + TILE / 2 + 5, x + TILE - 10, y + TILE / 2 + 9);
         ctx.stroke();
       } else if (t === T_CRATE) {
         // A stacked-crate cover tile.
@@ -153,10 +159,9 @@ function drawBoard(ctx, state) {
 }
 
 /** A stylized top-down unit token: body, facing notch, and a role glyph. */
-function drawUnit(ctx, state, unit) {
-  const { x, y } = tileToXY(unit.col, unit.row);
-  const cx = x + TILE / 2;
-  const cy = y + TILE / 2;
+function drawUnit(ctx, state, unit, px, py) {
+  const cx = (px ?? unit.col) * TILE + BOARD_X + TILE / 2;
+  const cy = (py ?? unit.row) * TILE + BOARD_Y + TILE / 2;
   const ally = unit.side === 'ally';
   const base = ally ? C.ally : C.foe;
 
@@ -170,34 +175,51 @@ function drawUnit(ctx, state, unit) {
   }
 
   // Shadow.
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 3, 17, 13, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 4, 18, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft side glow so each token pops off the dock.
+  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 24);
+  glow.addColorStop(0, ally ? 'rgba(143,224,255,0.5)' : 'rgba(109,240,210,0.45)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 24, 0, Math.PI * 2);
   ctx.fill();
 
   // Body.
-  ctx.fillStyle = ally ? '#2c5f8a' : '#17604f';
+  ctx.fillStyle = ally ? '#3f87c4' : '#2b8a72';
   ctx.beginPath();
-  ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 17, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = base;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
+
+  // Hit flash: the token whites out briefly when struck.
+  if (unit.flash > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.min(1, unit.flash * 3)})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Facing notch toward the nearest enemy, for readability.
   const enemy = state.units.find((u) => u.hp > 0 && u.side !== unit.side);
   const ang = enemy ? Math.atan2(enemy.row - unit.row, enemy.col - unit.col) : 0;
   ctx.fillStyle = ally ? C.ally : C.foe;
   ctx.beginPath();
-  ctx.moveTo(cx + Math.cos(ang) * 16, cy + Math.sin(ang) * 16);
-  ctx.lineTo(cx + Math.cos(ang + 0.5) * 7, cy + Math.sin(ang + 0.5) * 7);
-  ctx.lineTo(cx + Math.cos(ang - 0.5) * 7, cy + Math.sin(ang - 0.5) * 7);
+  ctx.moveTo(cx + Math.cos(ang) * 17, cy + Math.sin(ang) * 17);
+  ctx.lineTo(cx + Math.cos(ang + 0.5) * 8, cy + Math.sin(ang + 0.5) * 8);
+  ctx.lineTo(cx + Math.cos(ang - 0.5) * 8, cy + Math.sin(ang - 0.5) * 8);
   ctx.closePath();
   ctx.fill();
 
   // Role glyph letter.
   const glyph = unit.side === 'ally' ? unit.icon[0].toUpperCase() : (unit.role === 'ranged' ? 'R' : 'W');
-  fillText(ctx, glyph, cx, cy + 1, 'bold 14px "Segoe UI", system-ui, sans-serif', '#0b1520', 'center');
+  fillText(ctx, glyph, cx, cy + 1, 'bold 15px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
 }
 
 /** Blue move tiles and red attack tiles, drawn beneath the units. */
@@ -224,9 +246,24 @@ function drawRanges(ctx, state) {
 }
 
 function drawUnits(ctx, state) {
+  // The moving unit glides between its old and new tile for a quarter-second.
+  let moving = null;
+  if (state.anim) {
+    moving = state.units.find((u) => u.id === state.animUnitId);
+    if (moving) {
+      const a = state.anim.from;
+      const b = state.anim.to;
+      const t = Math.min(1, state.anim.t);
+      moving = { unit: moving, col: a.col + (b.col - a.col) * t, row: a.row + (b.row - a.row) * t };
+    }
+  }
   for (const u of state.units) {
     if (u.hp <= 0) continue;
-    drawUnit(ctx, state, u);
+    if (moving && moving.unit.id === u.id) {
+      drawUnit(ctx, state, u, moving.col, moving.row);
+    } else {
+      drawUnit(ctx, state, u);
+    }
   }
 }
 
@@ -234,12 +271,17 @@ function drawHealth(ctx, state) {
   for (const u of state.units) {
     if (u.hp <= 0 || u.hp >= u.maxHp) continue;
     const { x, y } = tileToXY(u.col, u.row);
-    const w = TILE - 10;
+    const w = TILE - 8;
     const frac = u.hp / u.maxHp;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x + 5, y - 8, w, 5);
-    ctx.fillStyle = frac > 0.5 ? '#7fd08a' : frac > 0.25 ? '#e8c64a' : '#ff6b6b';
-    ctx.fillRect(x + 5, y - 8, w * frac, 5);
+    // A dark well, a thicker fill, and a border so the bar reads at a glance.
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillRect(x + 4, y - 11, w, 8);
+    ctx.fillStyle = frac > 0.5 ? '#63e07e' : frac > 0.25 ? '#f3c94a' : '#ff7b7b';
+    ctx.fillRect(x + 5, y - 10, (w - 2) * frac, 6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 4.5, y - 10.5, w - 1, 7);
+    fillText(ctx, `${u.hp}`, x + w / 2 + 4, y - 8, 'bold 10px "Segoe UI", system-ui, sans-serif', '#ffffff', 'center');
   }
 }
 
@@ -248,9 +290,49 @@ function drawFloaters(ctx, state) {
     const { x, y } = tileToXY(f.col, f.row);
     const lift = Math.min(1, f.born / 0.8);
     const alpha = 1 - lift;
+    const fy = y + TILE / 2 - 20 - lift * 22;
     ctx.globalAlpha = Math.max(0, alpha);
-    fillText(ctx, f.text, x + TILE / 2, y + TILE / 2 - 18 - lift * 18, 'bold 20px "Segoe UI", system-ui, sans-serif', f.color, 'center');
+    // A dark outline so the number pops on any tile, then the bright fill.
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.lineWidth = 5;
+    ctx.strokeText(f.text, x + TILE / 2, fy);
+    fillText(ctx, f.text, x + TILE / 2, fy, 'bold 26px "Segoe UI", system-ui, sans-serif', f.color, 'center');
     ctx.globalAlpha = 1;
+  }
+}
+
+/** The attack projectile: a glowing dart that flies from attacker to target over a fraction of a second. */
+function drawStrikes(ctx, state) {
+  for (const s of state.strikes) {
+    const t = s.t;
+    const a = tileToXY(s.from.col, s.from.row);
+    const b = tileToXY(s.to.col, s.to.row);
+    const ax = a.x + TILE / 2;
+    const ay = a.y + TILE / 2;
+    const bx = b.x + TILE / 2;
+    const by = b.y + TILE / 2;
+    const px = ax + (bx - ax) * t;
+    const py = ay + (by - ay) * t;
+    // A trail fading behind the dart.
+    ctx.strokeStyle = 'rgba(255,217,122,0.55)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    // The dart head.
+    const glow = ctx.createRadialGradient(px, py, 0, px, py, 9);
+    glow.addColorStop(0, '#fff3c0');
+    glow.addColorStop(1, 'rgba(255,217,122,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d8';
+    ctx.beginPath();
+    ctx.arc(px, py, 4, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -329,11 +411,14 @@ function drawUnitCard(ctx, state, unit) {
 
   // HP bar.
   const bw = w - tx + px - 20;
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  ctx.fillRect(tx, py + 82, bw, 9);
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(tx, py + 82, bw, 13);
   const frac = unit.hp / unit.maxHp;
-  ctx.fillStyle = frac > 0.5 ? '#7fd08a' : frac > 0.25 ? '#e8c64a' : '#ff6b6b';
-  ctx.fillRect(tx, py + 82, bw * frac, 9);
+  ctx.fillStyle = frac > 0.5 ? '#63e07e' : frac > 0.25 ? '#f3c94a' : '#ff7b7b';
+  ctx.fillRect(tx + 1, py + 83, (bw - 2) * frac, 11);
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(tx + 0.5, py + 82.5, bw - 1, 12);
 }
 
 function drawActions(ctx, state, unit, actions) {
@@ -389,16 +474,86 @@ function drawHint(ctx, state, text) {
 }
 
 function drawTitle(ctx, state) {
-  // Darken the board for the title, then overlay the name and a start prompt.
-  ctx.fillStyle = 'rgba(4,7,15,0.82)';
+  // A striking title: the board glows faintly behind a dark veil, a lighthouse beam sweeps the
+  // scene, and the wordmark sits large and gold over a harbor-blue gradient.
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#06101f');
+  grad.addColorStop(0.55, '#081a30');
+  grad.addColorStop(1, '#04070f');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  fillText(ctx, 'FOG HARBOR', W / 2, 208, 'bold 64px "Georgia", "Times New Roman", serif', C.gold, 'center');
-  fillText(ctx, 'WARDENS', W / 2, 268, 'bold 40px "Georgia", "Times New Roman", serif', '#cfe4ff', 'center');
-  fillText(ctx, 'Four keepers hold the beacon against the rising tide.', W / 2, 330, '18px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
-  fillText(ctx, 'Move and attack with the mouse. M mutes. Hold the beacon 3 turns or clear the wraiths.', W / 2, 360, '14px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
-  fillText(ctx, 'Click to begin', W / 2, 470, 'bold 22px "Segoe UI", system-ui, sans-serif', '#e8eef7', 'center');
-  fillText(ctx, 'Map 1 · Low Dock    —    Map 2 · Beacon Reach', W / 2, 520, '13px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
+  // Mist bands drifting across the harbor.
+  ctx.globalAlpha = 0.10;
+  ctx.fillStyle = '#9db2cc';
+  for (let i = 0; i < 5; i++) {
+    const my = 90 + i * 60 + Math.sin(i * 1.7) * 12;
+    ctx.beginPath();
+    ctx.ellipse(W / 2 + Math.cos(i) * 260, my, 520, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // A lighthouse tower on the horizon, its beam sweeping down across the title.
+  const bx = W / 2;
+  const by = 620;
+  const beam = ctx.createLinearGradient(bx, by, bx - 300, 80);
+  beam.addColorStop(0, 'rgba(243,192,74,0.55)');
+  beam.addColorStop(1, 'rgba(243,192,74,0)');
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(bx - 4, by);
+  ctx.lineTo(bx + 4, by);
+  ctx.lineTo(bx - 260, 40);
+  ctx.lineTo(bx - 340, 40);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(bx - 4, by);
+  ctx.lineTo(bx + 4, by);
+  ctx.lineTo(bx + 260, 40);
+  ctx.lineTo(bx + 340, 40);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f3c04a';
+  ctx.fillRect(bx - 8, by - 90, 16, 90);
+  ctx.fillStyle = '#5a3d12';
+  for (let s = 0; s < 5; s++) ctx.fillRect(bx - 8, by - 88 + s * 16, 16, 6);
+  ctx.fillStyle = '#fff6d8';
+  ctx.beginPath();
+  ctx.arc(bx, by - 94, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(243,192,74,0.9)';
+  ctx.beginPath();
+  ctx.arc(bx, by - 94, 14, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.4;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // The wordmark, with a soft drop shadow and a gold underline.
+  ctx.shadowColor = 'rgba(243,192,74,0.55)';
+  ctx.shadowBlur = 26;
+  fillText(ctx, 'FOG HARBOR', W / 2, 200, 'bold 78px "Georgia", "Times New Roman", serif', C.gold, 'center');
+  ctx.shadowBlur = 0;
+  fillText(ctx, 'WARDENS', W / 2, 266, 'bold 46px "Georgia", "Times New Roman", serif', '#d9ecff', 'center');
+  ctx.fillStyle = C.gold;
+  ctx.fillRect(W / 2 - 170, 296, 340, 3);
+
+  fillText(ctx, 'Four keepers hold the beacon against the rising tide.', W / 2, 344, '20px "Segoe UI", system-ui, sans-serif', '#c6d7ea', 'center');
+  fillText(ctx, 'Move and attack with the mouse. M mutes. Hold the beacon 3 turns or clear the wraiths.', W / 2, 376, '14px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
+
+  // A pulsing start prompt so the call to action is unmissable.
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 360);
+  ctx.fillStyle = `rgba(232,183,74,${0.35 + 0.3 * pulse})`;
+  roundRect(ctx, W / 2 - 130, 430, 260, 52, 26);
+  ctx.fill();
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = 2;
+  roundRect(ctx, W / 2 - 130 + 1, 431, 258, 50, 26);
+  ctx.stroke();
+  fillText(ctx, 'Click to begin', W / 2, 457, 'bold 22px "Segoe UI", system-ui, sans-serif', '#fff3d6', 'center');
+
+  fillText(ctx, 'Map 1 · Low Dock    —    Map 2 · Beacon Reach', W / 2, 536, '13px "Segoe UI", system-ui, sans-serif', C.dim, 'center');
 }
 
 function drawOverlay(ctx, state, title, subtitle, tone) {
@@ -418,12 +573,20 @@ export function createRenderer(canvas) {
     /** Draw a full frame. `scene` is one of title|battle|victory|defeat; `ui` carries extra text. */
     draw(state, scene, ui = {}) {
       ctx.clearRect(0, 0, W, H);
+      // A tiny tremble while `shake` is hot, so a landed hit reads physically.
+      if (state.shake > 0) {
+        const s = state.shake * 0.8;
+        ctx.save();
+        ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+      }
       drawBoard(ctx, state);
       drawRanges(ctx, state);
       drawUnits(ctx, state);
       drawHealth(ctx, state);
+      drawStrikes(ctx, state);
       drawFloaters(ctx, state);
       drawTurnBar(ctx, state);
+      if (state.shake > 0) ctx.restore();
 
       if (scene === 'title') {
         drawTitle(ctx, state);

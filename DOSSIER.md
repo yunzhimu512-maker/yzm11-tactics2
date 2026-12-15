@@ -47,8 +47,9 @@ move 2), so the enemy applies pressure at both distances.
 - **Enemy AI** is a readable greedy tactician: each wraith walks toward the nearest warden and
   attacks the target it can hurt most, or closes in when nothing is in reach. Its moves are stepped
   with a short pause so the player sees what happened.
-- **Feedback** — floating damage numbers, HP bars over wounded units, a screen shake on hit, a unit
-  card with stats, and synthesized WebAudio for select, move, hit, victory and defeat. M mutes.
+- **Feedback** — floating damage numbers, HP bars over wounded units, a screen shake on hit, an
+  attack projectile that darts from attacker to target with a white hit-flash, a unit card with
+  stats, and synthesized WebAudio for select, move, hit, victory and defeat. M mutes.
 
 ## Screenshots
 

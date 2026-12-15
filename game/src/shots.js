@@ -44,6 +44,9 @@ export function stageShot(name, game) {
     st.attackTiles = targetTiles(st, harpooner, [{ col, row }]);
     doAttack(st, harpooner, foe);
     st.floaters[st.floaters.length - 1].born = 0.4; // hold the number near its peak
+    st.strikes[st.strikes.length - 1].t = 0.55;     // hold the dart mid-flight
+    foe.flash = 0.4;                                 // show the hit flash
+    st.shake = 0;                                    // keep the staged frame deterministic
     return { scene: 'battle', hint: 'The harpooner throws from range 3 — a damage number floats off the wraith.' };
   }
 

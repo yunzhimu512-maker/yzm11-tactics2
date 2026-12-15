@@ -24,6 +24,7 @@ function makeUnit(kind, side, col, row) {
     ability: kind.ability ?? '',
     col, row,
     acted: false,
+    flash: 0,
   };
 }
 
@@ -58,6 +59,7 @@ export function createGame(mapIndex = 0, seed = 1) {
     beaconHeld: 0,            // consecutive allied turns a warden stood on the beacon
     floaters: [],             // {col,row,text,color,born} damage numbers
     anim: null,               // {from:{col,row}, to:{col,row}, t} a short move glide
+    strikes: [],              // {from:{col,row}, to:{col,row}, t} a short attack projectile
     shake: 0,                 // screen shake timer for hits
     seed,
   };
@@ -240,7 +242,12 @@ export function endUnitTurn(state, unit) {
 /** Apply damage to a target, spawn a floating number and check for death. */
 export function dealDamage(state, attacker, target, amount) {
   target.hp = Math.max(0, target.hp - amount);
-  state.floaters.push({ col: target.col, row: target.row, text: String(amount), color: target.side === 'foe' ? '#ffd97a' : '#ff6b6b', born: 0 });
+  state.floaters.push({ col: target.col, row: target.row, text: String(amount), color: target.side === 'foe' ? '#ffd97a' : '#ff7b7b', born: 0 });
+  // A visible attack: a projectile darting from attacker to target, and a hit flash.
+  state.strikes.push({ from: { col: attacker.col, row: attacker.row }, to: { col: target.col, row: target.row }, t: 0 });
+  if (target.hp > 0) {
+    target.flash = 0.5; // seconds of white hit-flash
+  }
   state.shake = 6;
   if (target.hp <= 0) {
     state.log.push(`${target.name} falls.`);
@@ -257,6 +264,7 @@ export function doAttack(state, attacker, target) {
 /** Move a unit to a tile (assumed walkable and empty) and record the glide animation. */
 export function moveUnit(state, unit, col, row) {
   state.anim = { from: { col: unit.col, row: unit.row }, to: { col, row }, t: 0 };
+  state.animUnitId = unit.id;
   unit.col = col;
   unit.row = row;
 }
